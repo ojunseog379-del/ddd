@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>르 샤틀리에 원리 화학 평형 시뮬레이션</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="logo-area">
+                <span class="badge">CHEMISTRY SIMULATOR</span>
+                <h1>르 샤틀리에 원리 평형 이동</h1>
+            </div>
+            <p class="subtitle">반응계의 온도, 압력, 농도 변화에 따른 화학 평형 이동 및 반응 속도의 동적 변화를 실시간으로 관측하세요.</p>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="workspace">
+            <!-- Left Side: Selection & Controls -->
+            <section class="control-panel panel">
+                <div class="panel-section">
+                    <h2 class="section-title">1. 반응식 선택</h2>
+                    <div class="reaction-select-group">
+                        <button class="btn-reaction active" data-reaction="ammonia">
+                            <span class="reaction-formula">N₂ + 3H₂ ⇌ 2NH₃</span>
+                            <span class="reaction-desc">암모니아 합성 (발열, 기체 분자수 감소)</span>
+                        </button>
+                        <button class="btn-reaction" data-reaction="nitrogen">
+                            <span class="reaction-formula">2NO₂ ⇌ N₂O₄</span>
+                            <span class="reaction-desc">이산화질소 평형 (적갈색 ⇌ 무색, 발열)</span>
+                        </button>
+                        <button class="btn-reaction" data-reaction="carbonic">
+                            <span class="reaction-formula">CO₂ + H₂O ⇌ H⁺ + HCO₃⁻</span>
+                            <span class="reaction-desc">탄산의 평형 (용해 및 이온화)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h2 class="section-title">2. 조작 변인 설정 <span class="tip-badge">1개 변인만 제어 가능</span></h2>
+                    <div class="variable-tabs">
+                        <button class="tab-btn active" data-variable="concentration">농도 추가</button>
+                        <button class="tab-btn" data-variable="pressure">압력 변화</button>
+                        <button class="tab-btn" data-variable="temperature">온도 변화</button>
+                    </div>
+
+                    <div class="control-content-area">
+                        <!-- 농도 제어 영역 -->
+                        <div class="control-tab-content active" id="ctrl-concentration">
+                            <p class="tab-desc">반응계에 특정 물질을 주입하여 농도를 변화시킵니다.</p>
+                            <div class="sub-ctrl-group" id="concentration-buttons">
+                                <!-- JS에서 동적으로 생성됨 -->
+                            </div>
+                        </div>
+
+                        <!-- 압력 제어 영역 -->
+                        <div class="control-tab-content" id="ctrl-pressure">
+                            <p class="tab-desc">반응계의 전체 부피를 조절하여 전체 압력을 변화시킵니다.</p>
+                            <div class="slider-group">
+                                <div class="slider-label">
+                                    <span>피스톤 부피 (부피 감소 = 압력 증가)</span>
+                                    <span id="val-volume" class="val-display">1.00 L (1.0x 압력)</span>
+                                </div>
+                                <input type="range" id="slider-volume" min="0.4" max="2.5" step="0.05" value="1">
+                                <div class="slider-ticks">
+                                    <span>압축 (고압)</span>
+                                    <span>기본 (1.0 L)</span>
+                                    <span>팽창 (저압)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 온도 제어 영역 -->
+                        <div class="control-tab-content" id="ctrl-temperature">
+                            <p class="tab-desc">반응계의 온도를 변화시킵니다. 평형상수 K값 자체가 변합니다.</p>
+                            <div class="slider-group">
+                                <div class="slider-label">
+                                    <span>반응기 온도 (Temperature)</span>
+                                    <span id="val-temp" class="val-display">298 K (25 °C)</span>
+                                </div>
+                                <input type="range" id="slider-temp" min="200" max="600" step="5" value="298">
+                                <div class="slider-ticks">
+                                    <span>저온</span>
+                                    <span>표준 (298 K)</span>
+                                    <span>고온</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-section info-box-section">
+                    <div class="chemical-info-card">
+                        <h3>실시간 평형 상태 정보</h3>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">평형 상수 (K)</span>
+                                <span class="info-value text-k" id="info-k">1.000</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">반응 지수 (Q)</span>
+                                <span class="info-value text-q" id="info-q">1.000</span>
+                            </div>
+                        </div>
+                        <div class="state-verdict" id="state-text">
+                            동적 평형 상태 유지 중 (Q = K)
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Side: Simulation & Visualizer -->
+            <section class="visualization-panel panel">
+                <!-- 반응 평형 도식 (화살표 변화 영역) -->
+                <div class="visualizer-section">
+                    <h2 class="section-title">3. 반응 진행 속도 & 방향</h2>
+                    <div class="reaction-arrow-display">
+                        <div class="reactant-group text-reactant" id="display-reactants">Reactants</div>
+                        <div class="arrow-container">
+                            <!-- 정반응 화살표 -->
+                            <div class="arrow-row forward-row">
+                                <span class="arrow-label">정반응 속도</span>
+                                <div class="arrow-wrapper">
+                                    <div class="arrow-shaft" id="arrow-f-shaft"></div>
+                                    <div class="arrow-head" id="arrow-f-head"></div>
+                                </div>
+                            </div>
+                            <!-- 역반응 화살표 -->
+                            <div class="arrow-row reverse-row">
+                                <div class="arrow-wrapper">
+                                    <div class="arrow-head reverse" id="arrow-r-head"></div>
+                                    <div class="arrow-shaft" id="arrow-r-shaft"></div>
+                                </div>
+                                <span class="arrow-label">역반응 속도</span>
+                            </div>
+                        </div>
+                        <div class="product-group text-product" id="display-products">Products</div>
+                    </div>
+
+                    <!-- 속도 게이지 바 -->
+                    <div class="rates-gauge-container">
+                        <div class="gauge-row">
+                            <span class="gauge-name">정반응 속도 (V_f)</span>
+                            <div class="gauge-bg">
+                                <div class="gauge-bar bar-forward" id="gauge-vf" style="width: 50%;"></div>
+                            </div>
+                        </div>
+                        <div class="gauge-row">
+                            <span class="gauge-name">역반응 속도 (V_r)</span>
+                            <div class="gauge-bg">
+                                <div class="gauge-bar bar-reverse" id="gauge-vr" style="width: 50%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 그래프 렌더링 영역 (농도 및 Q, K 변화) -->
+                <div class="visualizer-section chart-section">
+                    <div class="chart-header">
+                        <h2 class="section-title">4. 성분 농도 및 Q vs K 실시간 변화</h2>
+                        <div class="chart-legend">
+                            <span class="legend-item"><span class="color-dot k-dot"></span>K (평형상수)</span>
+                            <span class="legend-item"><span class="color-dot q-dot"></span>Q (반응지수)</span>
+                        </div>
+                    </div>
+                    <div class="canvas-wrapper">
+                        <canvas id="equilibrium-chart"></canvas>
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <footer>
+            <p>르 샤틀리에의 원리(Le Chatelier's principle): 평형 상태에 있는 화학 반응계에서 조건(농도, 압력, 온도)을 변화시키면, 계는 그 변화를 누그러뜨리는(상쇄하는) 방향으로 평형을 이동하여 새로운 평형 상태에 도달합니다.</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
